@@ -39,7 +39,7 @@
 // Read buffer handed to pooled clients through SetReadBufferSize for
 // background downloads: several workers run at once, so each keeps its
 // per-connection read buffer small.
-#define DOWNLOAD_READ_BUFFER_SIZE (128 * 1024)
+#define DOWNLOAD_READ_BUFFER_SIZE (512 * 1024)
 #define MIN(a,b) (((a)<(b))?(a):(b))
 
 using namespace httplib;
@@ -411,8 +411,8 @@ namespace HttpServer
         uint64_t total_landed; // bytes written to the part file so far
         uint64_t landed[MAX_PARALLEL_DOWNLOAD_THREADS]; // bytes landed per partition
         char error[256];  // first failure reason, for the status message
-        FILE *part_file;  // shared part-file handle
-        FILE *state_file; // shared progress sidecar handle, nullptr when absent
+        int part_file;  // shared part-file fd
+        int state_file; // shared progress sidecar fd, -1 when absent
         int retries;      // extra attempts after the first, per worker
         HostInfo host_info; // workers acquire their own pooled client from this
         BgDownloadData *item; // progress target; deque references stay valid
@@ -852,12 +852,10 @@ namespace HttpServer
                         ((uint64_t)FS::Write(job->part_file, node->data, (uint32_t)size) == size);
                 if (wrote)
                 {
-                    // stdio buffers piece writes, so push the piece to disk
-                    // before the sidecar rewrite below can claim it: a kill
-                    // in between must never leave the sidecar ahead of the
-                    // part file (the ps4 pipeline did not need this because
-                    // its fs used unbuffered write()).
-                    FS::Flush(job->part_file);
+                    // write() is unbuffered: once the piece write returns,
+                    // the bytes are in the kernel, so the sidecar rewrite
+                    // below can claim them without a flush in between (the
+                    // ps4 pipeline relied on the same property).
                     if (offset + size > parallel_allocated)
                         parallel_allocated = offset + size;
                 }
@@ -880,14 +878,13 @@ namespace HttpServer
 
             ParallelReportProgress(job);
 
-            if (job->state_file != nullptr)
+            if (job->state_file >= 0)
             {
                 // Rewrite the whole sidecar; a torn write would only cost a
                 // resume, never data.
                 memcpy(state.landed, job->landed, sizeof(state.landed));
                 FS::Seek(job->state_file, 0);
                 FS::Write(job->state_file, &state, (uint32_t)sizeof(state));
-                FS::Flush(job->state_file);
             }
 
             free(node->data);
@@ -986,8 +983,8 @@ namespace HttpServer
             memset(&st, 0, sizeof(st));
             if (FS::GetSize(state_path) == (int64_t)sizeof(ParallelState))
             {
-                FILE *fd = FS::OpenRead(state_path);
-                if (fd != nullptr)
+                int fd = FS::OpenRead(state_path);
+                if (fd >= 0)
                 {
                     if (FS::Read(fd, &st, (uint32_t)sizeof(ParallelState)) == (int)sizeof(ParallelState) &&
                         st.magic == PARALLEL_STATE_MAGIC &&
@@ -1161,8 +1158,8 @@ namespace HttpServer
             sidecar_present = true;
             if (FS::GetSize(state_path) == (int64_t)sizeof(ParallelState))
             {
-                FILE *fd = FS::OpenRead(state_path);
-                if (fd != nullptr)
+                int fd = FS::OpenRead(state_path);
+                if (fd >= 0)
                 {
                     if (FS::Read(fd, &st, (uint32_t)sizeof(ParallelState)) == (int)sizeof(ParallelState) &&
                         st.magic == PARALLEL_STATE_MAGIC &&
@@ -1240,8 +1237,8 @@ namespace HttpServer
                 // could not tell this file apart from out-of-order data. If
                 // it cannot be written, fall through to the fresh start,
                 // which discards the part file too.
-                FILE *sfd = FS::Create(state_path);
-                if (sfd != nullptr)
+                int sfd = FS::Create(state_path);
+                if (sfd >= 0)
                 {
                     FS::Write(sfd, &st, (uint32_t)sizeof(st));
                     FS::Close(sfd);
@@ -1252,11 +1249,11 @@ namespace HttpServer
             // below discards it and begins over.
         }
 
-        FILE *part_file = nullptr;
+        int part_file = -1;
         if (resume)
         {
             part_file = FS::OpenUpdate(part);
-            if (part_file == nullptr)
+            if (part_file < 0)
             {
                 // A leftover file that cannot even be opened is discarded and
                 // the download starts over.
@@ -1273,7 +1270,7 @@ namespace HttpServer
             memset(&st, 0, sizeof(st));
 
             part_file = FS::Create(part);
-            if (part_file == nullptr)
+            if (part_file < 0)
             {
                 // The filesystem would not hold a new file. Fall back to the
                 // single-stream resumable download.
@@ -1288,8 +1285,8 @@ namespace HttpServer
             st.version = PARALLEL_STATE_VERSION;
             st.num_parts = (uint32_t)num_threads;
             st.total_size = total_size;
-            FILE *sfd = FS::Create(state_path);
-            if (sfd == nullptr)
+            int sfd = FS::Create(state_path);
+            if (sfd < 0)
             {
                 FS::Close(part_file);
                 FS::Rm(part);
@@ -1299,8 +1296,8 @@ namespace HttpServer
             FS::Close(sfd);
         }
 
-        FILE *state_file = FS::OpenUpdate(state_path);
-        if (state_file == nullptr)
+        int state_file = FS::OpenUpdate(state_path);
+        if (state_file < 0)
         {
             // Same reason as above: never leave a part file whose layout
             // cannot be verified later.
@@ -1362,7 +1359,7 @@ namespace HttpServer
             // pieces land out of order, so it is not a valid prefix for the
             // single-stream resume path.
             FS::Close(part_file);
-            if (state_file != nullptr)
+            if (state_file >= 0)
                 FS::Close(state_file);
             FS::Rm(state_path);
             FS::Rm(part);
@@ -1402,7 +1399,7 @@ namespace HttpServer
         pthread_join(writer_thread, NULL);
 
         FS::Close(part_file);
-        if (state_file != nullptr)
+        if (state_file >= 0)
             FS::Close(state_file);
 
         bool all_done = (job.total_landed == total_size) && !ParallelStopped();

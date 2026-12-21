@@ -99,7 +99,7 @@ int SmbClient::Get(const std::string &outputfile, const std::string &ppath, uint
 		return 0;
 	}
 
-	FILE* out = NULL;
+	int out = -1;
 	if (offset > 0)
 	{
 		out = FS::Append(outputfile);
@@ -109,7 +109,7 @@ int SmbClient::Get(const std::string &outputfile, const std::string &ppath, uint
 		out = FS::Create(outputfile);
 	}
 
-	if (out == NULL)
+	if (out < 0)
 	{
 		// sprintf(response, "%s", lang_strings[STR_FAILED]);
 		return 0;

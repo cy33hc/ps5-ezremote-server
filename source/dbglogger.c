@@ -21,6 +21,7 @@
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <fcntl.h>
 
 #define netConnect        connect
 #define netClose          close
@@ -90,20 +91,20 @@ static void uuencode(const unsigned char *s, char *store, const int length, cons
 
 static int dbglogger_base64(const char *filename, const unsigned int encode)
 {
-    FILE *src_stream;
-    size_t size;
+    int src_fd;
+    ssize_t size;
     unsigned char *src_buf;
     char *dst_buf;
 
-    src_stream = fopen(filename, "rb");
-    if (!src_stream) {
+    src_fd = open(filename, O_RDONLY);
+    if (src_fd < 0) {
         return(0);
     }
     src_buf = malloc(B64_SRC_BUF_SIZE + 1);
     dst_buf = malloc(B64_DST_BUF_SIZE + 1);
 
     dbglogger_printf("begin%s %o %s", encode == ENCODE_UUENCODE ? "" : "-base64", 0644, strrchr(filename, '/')+1);
-    while ((size = fread(src_buf, 1, B64_SRC_BUF_SIZE, src_stream)) > 0) {
+    while ((size = read(src_fd, src_buf, B64_SRC_BUF_SIZE)) > 0) {
         if (size != B64_SRC_BUF_SIZE) {
             /* pad with 0s so we can just encode extra bits */
             memset(&src_buf[size], 0, B64_SRC_BUF_SIZE - size);
@@ -124,7 +125,7 @@ static int dbglogger_base64(const char *filename, const unsigned int encode)
 
     free(src_buf);
     free(dst_buf);
-    fclose(src_stream);
+    close(src_fd);
     return(1);
 }
 
@@ -278,10 +279,12 @@ static void networkInit(const char* dbglog_ip, const unsigned short dbglog_port)
 
 static int logFileInit(const char* file_path, unsigned short overwrite) {
     snprintf(logFile, sizeof(logFile), "%s", file_path);
-    FILE *fp = fopen(logFile, overwrite ? "w" : "a");
-    
-    if (fp) {
-        fclose(fp);
+    // Just probe that the log file can be opened: "w" truncates, "a" does not.
+    int fd = open(logFile, overwrite ? (O_WRONLY | O_CREAT | O_TRUNC)
+                                     : (O_WRONLY | O_CREAT | O_APPEND), 0666);
+
+    if (fd >= 0) {
+        close(fd);
     } else {
         loggerMode = NO_LOGGER;
     }
@@ -289,11 +292,18 @@ static int logFileInit(const char* file_path, unsigned short overwrite) {
 }
 
 static void fileLog(const char* str) {
-    FILE *fp = fopen(logFile, "a");
-    
-    if (fp) {
-        fputs(str, fp);
-        fclose(fp);
+    int fd = open(logFile, O_WRONLY | O_CREAT | O_APPEND, 0666);
+
+    if (fd >= 0) {
+        size_t len = strlen(str);
+        size_t off = 0;
+        while (off < len) {
+            ssize_t written = write(fd, str + off, len - off);
+            if (written <= 0)
+                break;
+            off += (size_t)written;
+        }
+        close(fd);
     }
 }
 
@@ -406,12 +416,15 @@ int dbglogger_init_str(const char* ini_str) {
 
 int dbglogger_init_file(const char* ini_file) {
     char str[128];
-    FILE *fp = fopen(ini_file, "r");
-    
-    if (fp) {
-        fgets(str, sizeof(str), fp);
-        fclose(fp);
-        return(dbglogger_init_str(str));
+    int fd = open(ini_file, O_RDONLY);
+
+    if (fd >= 0) {
+        ssize_t n = read(fd, str, sizeof(str) - 1);
+        close(fd);
+        if (n > 0) {
+            str[n] = '\0';
+            return(dbglogger_init_str(str));
+        }
     }
     return(NO_LOGGER);
 }
