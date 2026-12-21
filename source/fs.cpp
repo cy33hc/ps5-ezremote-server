@@ -487,7 +487,10 @@ namespace FS
     #if defined(EZREMOTE_ENABLE_UI)
         prev_tick = Util::GetTick();
     #endif
-        const size_t buf_size = 0x10000;
+        // 1 MiB block: one read+write pair per megabyte instead of per
+        // 64 KiB. Syscall overhead is tiny next to device throughput, so
+        // this only trims the loop count; the device still sets the speed.
+        const size_t buf_size = 0x100000;
         unsigned char *buf = new unsigned char[buf_size];
 
         do

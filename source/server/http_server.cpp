@@ -39,7 +39,7 @@
 // Read buffer handed to pooled clients through SetReadBufferSize for
 // background downloads: several workers run at once, so each keeps its
 // per-connection read buffer small.
-#define DOWNLOAD_READ_BUFFER_SIZE (512 * 1024)
+#define DOWNLOAD_READ_BUFFER_SIZE (1024 * 1024)
 #define MIN(a,b) (((a)<(b))?(a):(b))
 
 using namespace httplib;
