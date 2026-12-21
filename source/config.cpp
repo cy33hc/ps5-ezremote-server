@@ -243,6 +243,15 @@ namespace CONFIG
                 history_item.timestamp = json_object_get_uint64(json_object_object_get(history_item_obj, "timestamp"));
                 history_item.failed_attempts = json_object_get_int(json_object_object_get(history_item_obj, "failed_attempts"));
 
+                // Optional per-download settings; history files written before
+                // they existed leave them at the -1 "not set" sentinel.
+                json_object *retries_obj = json_object_object_get(history_item_obj, "retries");
+                if (retries_obj != nullptr)
+                    history_item.retries = json_object_get_int(retries_obj);
+                json_object *threads_obj = json_object_object_get(history_item_obj, "num_of_threads");
+                if (threads_obj != nullptr)
+                    history_item.num_of_threads = json_object_get_int(threads_obj);
+
                 AddBgDownloadData(history_item);
             }
         }
@@ -289,6 +298,8 @@ namespace CONFIG
                 json_object_object_add(history_item_obj, "id", json_object_new_uint64(it->id));
                 json_object_object_add(history_item_obj, "timestamp", json_object_new_uint64(it->timestamp));
                 json_object_object_add(history_item_obj, "failed_attempts", json_object_new_int(it->failed_attempts));
+                json_object_object_add(history_item_obj, "retries", json_object_new_int(it->retries));
+                json_object_object_add(history_item_obj, "num_of_threads", json_object_new_int(it->num_of_threads));
 
                 json_object_array_add(history_list, history_item_obj);
             }

@@ -26,6 +26,9 @@
 #define FAILURE_MSG "{ \"result\": { \"success\": false, \"error\": \"%s\" } }"
 #define SUCCESS_MSG_LEN 48
 #define PKG_INITIAL_REQUEST_SIZE 8388608ul
+// Maximum worker count the parallel background downloader accepts; the rest
+// of the pipeline constants come with the downloader itself.
+#define MAX_PARALLEL_DOWNLOAD_THREADS 6
 
 using namespace httplib;
 
@@ -602,6 +605,22 @@ namespace HttpServer
                 download_data.bytes_transfered = 0;
                 download_data.timestamp = Util::GetTick();
                 download_data.failed_attempts = 0;
+
+                // Optional per-download transfer settings. Absent fields keep
+                // the -1 "not set" sentinel so the download uses the server
+                // defaults instead.
+                json_object *retries_obj = json_object_object_get(jobj, "retries");
+                if (retries_obj != nullptr)
+                    download_data.retries = json_object_get_int(retries_obj);
+                json_object *threads_obj = json_object_object_get(jobj, "num_of_threads");
+                if (threads_obj != nullptr)
+                {
+                    int threads = json_object_get_int(threads_obj);
+                    // Cap the requested worker count at the server maximum.
+                    if (threads > MAX_PARALLEL_DOWNLOAD_THREADS)
+                        threads = MAX_PARALLEL_DOWNLOAD_THREADS;
+                    download_data.num_of_threads = threads;
+                }
 
                 if (download_data.host_info.url.empty() || download_data.src_path.empty() || download_data.dest_path.empty())
                 {
