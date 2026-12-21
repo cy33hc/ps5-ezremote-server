@@ -130,6 +130,18 @@ int BaseClient::GetRange(const std::string &path, DataSink &sink, uint64_t size,
                                    return ok;
                                }))
     {
+        // A 200 response means the server ignored the Range header and sent
+        // the body from the beginning of the file: those bytes are not the
+        // requested range, and the parallel downloader would land them at the
+        // wrong offsets. offset 0 is the exception - there the whole file is
+        // the requested range (the background-install probe relies on it).
+        if (res->status != 206 && !(res->status == 200 && offset == 0))
+        {
+            snprintf(this->response, sizeof(this->response),
+                     "Unexpected HTTP status %d for range request", (int)res->status);
+            return 0;
+        }
+
         return bytes_read == size;
     }
     else
@@ -137,6 +149,14 @@ int BaseClient::GetRange(const std::string &path, DataSink &sink, uint64_t size,
         sprintf(this->response, "%s", httplib::to_string(res.error()).c_str());
     }
     return 0;
+}
+
+void BaseClient::SetReadBufferSize(uint32_t size)
+{
+    // ps5's httplib has no per-client stream read-buffer API (the ps4 patch
+    // is an optional follow-up), so the size is only kept here; the protocol
+    // clients override this to shrink their own download buffers.
+    read_buffer_size = size;
 }
 
 std::string BaseClient::GetPath(std::string ppath1, std::string ppath2)

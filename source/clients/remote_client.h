@@ -32,6 +32,7 @@ public:
     virtual int Quit() = 0;
     virtual bool IsConnected() const = 0;
     virtual void ResetTransferState() {}
+    virtual void SetReadBufferSize(uint32_t size) {}
     virtual uint32_t GetMaxIdleTimeout() const { return 5 * 60; }
 };
 

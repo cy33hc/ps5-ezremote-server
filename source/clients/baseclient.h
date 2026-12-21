@@ -22,6 +22,7 @@ public:
     int Quit();
     bool IsConnected() const;
     void SetClientPathEncoding(bool enabled);
+    void SetReadBufferSize(uint32_t size) override;
     uint32_t GetMaxIdleTimeout() const override;
 
 protected:
@@ -33,6 +34,7 @@ protected:
     char response[512];
     bool connected = false;
     std::map<std::string, std::string> cookies;
+    uint32_t read_buffer_size = 65536;
 };
 
 #endif

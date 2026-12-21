@@ -24,12 +24,18 @@ public:
 	const char *LastResponse();
 	bool IsConnected() const;
 	int Quit();
+	// Get and GetRange allocate this as their read buffer. GetRange caps the
+	// chunk further at the server-negotiated maximum read size.
+	void SetReadBufferSize(uint32_t size) override { max_read_size = size; }
 
 private:
 	struct smb2_context *smb2;
 	char response[1024];
 	bool connected = false;
-	uint32_t max_read_size = 1048576;
+	// 64K read chunks: GetRange allocates one of these per parallel worker,
+	// so the read buffer stays small to bound peak memory. GetRange further
+	// caps it at the server-negotiated max read size.
+	uint32_t max_read_size = 65536;
 	uint32_t max_write_size = 1048576;
 };
 

@@ -37,6 +37,10 @@ namespace FS
     // open existing file in read/write, fails if file does not exist
     FILE *OpenRW(const std::string &path);
 
+    // open existing file in read/write without truncating, fails if the file
+    // does not exist; the caller keeps the content and rewrites it in place
+    FILE *OpenUpdate(const std::string &path);
+
     // open existing file in read/write, fails if file does not exist
     FILE *OpenRead(const std::string &path);
 
@@ -45,9 +49,20 @@ namespace FS
 
     void Close(FILE *f);
 
+    // repositions the file offset and returns the new position, or -1 on
+    // error (lseek semantics: the caller can verify the seek reached the
+    // offset it asked for)
     int64_t Seek(FILE *f, uint64_t offset);
     int Read(FILE *f, void *buffer, uint32_t size);
     int Write(FILE *f, const void *buffer, uint32_t size);
+
+    // pushes buffered writes to disk; the parallel downloader flushes after
+    // every piece write and after rewriting the resume sidecar, so the
+    // sidecar never claims bytes that are not on the file yet
+    void Flush(FILE *f);
+
+    // grows the file to size (zero-filling the new tail) or shrinks it
+    int SetSize(const std::string &path, uint64_t size);
 
     std::vector<char> Load(const std::string &path);
     bool LoadText(std::vector<std::string> *lines, const std::string &path);

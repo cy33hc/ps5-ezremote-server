@@ -19,6 +19,7 @@ public:
     const char *LastResponse();
     bool IsConnected() const;
     int Quit();
+    void SetReadBufferSize(uint32_t size) override { read_buffer_size = size; }
 
 protected:
     LIBSSH2_SESSION *session;
@@ -26,6 +27,7 @@ protected:
     int sock;
     char response[512];
     bool connected = false;
+    uint32_t read_buffer_size = 65536;
 };
 
 #endif

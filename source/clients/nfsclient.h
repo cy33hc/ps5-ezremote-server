@@ -23,12 +23,14 @@ public:
 	const char *LastResponse();
 	bool IsConnected() const;
 	int Quit();
+	void SetReadBufferSize(uint32_t size) override { read_buffer_size = size; }
 
 private:
 	int _Rmdir(const std::string &ppath);
 	struct nfs_context *nfs;
 	char response[1024];
 	bool connected = false;
+	uint32_t read_buffer_size = 65536;
 };
 
 #endif

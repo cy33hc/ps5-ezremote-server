@@ -15,8 +15,6 @@
 #include "config.h"
 #include "fs.h"
 
-#define BUF_SIZE 1048576
-
 NfsClient::NfsClient()
 {
 }
@@ -116,7 +114,7 @@ int NfsClient::Get(const std::string &outputfile, const std::string &ppath, uint
 		return 0;
 	}
 
-	void *buff = malloc(BUF_SIZE);
+	void *buff = malloc(read_buffer_size);
 	int count = 0;
 	*g_bytes_transfered = offset;
 	if (offset > 0)
@@ -124,7 +122,7 @@ int NfsClient::Get(const std::string &outputfile, const std::string &ppath, uint
 		nfs_lseek(nfs, nfsfh, offset, SEEK_SET, NULL);
 	}
 
-	while ((count = nfs_read(nfs, nfsfh, BUF_SIZE, buff)) != 0)
+	while ((count = nfs_read(nfs, nfsfh, read_buffer_size, buff)) != 0)
 	{
 		if (count < 0)
 		{
@@ -179,17 +177,17 @@ int NfsClient::GetRange(void *fp, DataSink &sink, uint64_t size, uint64_t offset
 		return 0;
 	}
 
-	void *buff = malloc(BUF_SIZE);
+	void *buff = malloc(read_buffer_size);
 	if (buff == nullptr)
 	{
-		sprintf(response, "Failed to allocate %u bytes", BUF_SIZE);
+		sprintf(response, "Failed to allocate %u bytes", read_buffer_size);
 		return 0;
 	}
 
 	size_t bytes_remaining = size;
 	while (bytes_remaining > 0)
 	{
-		size_t bytes_to_read = std::min<size_t>(BUF_SIZE, bytes_remaining);
+		size_t bytes_to_read = std::min<size_t>(read_buffer_size, bytes_remaining);
 		int count = nfs_read(nfs, nfsfh, bytes_to_read, buff);
 
 		if (count < 0)

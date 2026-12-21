@@ -847,10 +847,10 @@ int FtpClient::FtpXfer(const std::string &localfile, const std::string &path, ft
 		return 0;
 	}
 
-	dbuf = static_cast<char *>(malloc(FTP_CLIENT_BUFSIZ));
+	dbuf = static_cast<char *>(malloc(read_buffer_size));
 	if ((type == FtpClient::filewrite) || (type == FtpClient::filewriteappend))
 	{
-		while ((l = fread(dbuf, 1, FTP_CLIENT_BUFSIZ, local)) > 0)
+		while ((l = fread(dbuf, 1, read_buffer_size, local)) > 0)
 		{
 			if ((c = FtpWrite(dbuf, l, nData)) < l)
 			{
@@ -860,7 +860,7 @@ int FtpClient::FtpXfer(const std::string &localfile, const std::string &path, ft
 	}
 	else
 	{
-		while ((l = FtpRead(dbuf, FTP_CLIENT_BUFSIZ, nData)) > 0)
+		while ((l = FtpRead(dbuf, read_buffer_size, nData)) > 0)
 		{
 			if (fwrite(dbuf, 1, l, local) <= 0)
 			{
@@ -1245,19 +1245,19 @@ int FtpClient::GetRange(const std::string &path, DataSink &sink, uint64_t size, 
 		return 0;
 	}
 
-	char *buf = (char*)malloc(FTP_CLIENT_BUFSIZ);
+	char *buf = (char*)malloc(read_buffer_size);
 	if (buf == NULL)
 	{
 		FtpClose(nData);
 		mp_ftphandle->offset = 0;
-		sprintf(mp_ftphandle->response, "Failed to allocate %u bytes", FTP_CLIENT_BUFSIZ);
+		sprintf(mp_ftphandle->response, "Failed to allocate %u bytes", read_buffer_size);
 		return 0;
 	}
 
 	size_t bytes_remaining = size;
 	while (bytes_remaining > 0)
 	{
-		size_t bytes_to_read = std::min<size_t>(FTP_CLIENT_BUFSIZ, bytes_remaining);
+		size_t bytes_to_read = std::min<size_t>(read_buffer_size, bytes_remaining);
 		int count = FtpRead(buf, (int)bytes_to_read, nData);
 		if (count <= 0)
 		{

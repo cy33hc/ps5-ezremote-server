@@ -98,6 +98,7 @@ public:
 	char *LastResponse();
 	long GetIdleTime();
 	int Quit();
+	void SetReadBufferSize(uint32_t size) override { read_buffer_size = size; }
 
 private:
 	ftphandle *mp_ftphandle;
@@ -105,6 +106,7 @@ private:
 	timeval tick;
 	char server[128];
 	int server_port;
+	uint32_t read_buffer_size = 65536;
 
 	int FtpSendCmd(const std::string &cmd, const std::string &expected_resp, ftphandle *nControl);
 	ftphandle *RawOpen(const std::string &path, accesstype type, transfermode mode);

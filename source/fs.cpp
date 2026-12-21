@@ -107,6 +107,14 @@ namespace FS
         return fd;
     }
 
+    FILE *OpenUpdate(const std::string &path)
+    {
+        // No truncation: the caller keeps the existing content and grows or
+        // rewrites it in place. Fails when the file does not exist.
+        FILE *fd = fopen(path.c_str(), "r+b");
+        return fd;
+    }
+
     FILE *OpenRead(const std::string &path)
     {
         FILE *fd = fopen(path.c_str(), "rb");
@@ -121,8 +129,12 @@ namespace FS
 
     int64_t Seek(FILE *f, uint64_t offset)
     {
-        auto const pos = fseek(f, offset, SEEK_SET);
-        return pos;
+        // lseek semantics: return the new position so the caller can verify
+        // the seek reached the offset it asked for.
+        if (fseek(f, (long)offset, SEEK_SET) != 0)
+            return -1;
+        long const pos = ftell(f);
+        return pos < 0 ? -1 : (int64_t)pos;
     }
 
     int Read(FILE *f, void *buffer, uint32_t size)
@@ -135,6 +147,19 @@ namespace FS
     {
         int write = fwrite(buffer, 1, size, f);
         return write;
+    }
+
+    void Flush(FILE *f)
+    {
+        fflush(f);
+    }
+
+    int SetSize(const std::string &path, uint64_t size)
+    {
+        // POSIX truncate(): growing zero-fills the new tail, shrinking drops
+        // it. The parallel downloader only ever calls this to grow the .part
+        // file up to a partition's start offset.
+        return truncate(path.c_str(), (off_t)size);
     }
 
     void Close(FILE *fd)
