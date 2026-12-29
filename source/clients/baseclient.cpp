@@ -51,6 +51,11 @@ int BaseClient::Connect(const std::string &url, const std::string &username, con
         this->base_path = url.substr(root_pos);
     }
 
+    // Default the referer to the connected server's origin unless the caller
+    // has already set one explicitly.
+    if (this->referer.empty())
+        this->referer = this->host_url;
+
     // A client can be connected more than once if it is pooled and re-targeted,
     // so drop the previous handle instead of leaking it.
     if (client != nullptr)
@@ -87,6 +92,9 @@ int BaseClient::Get(const std::string &outputfile, const std::string &path, uint
     *g_bytes_transfered =  offset;
     Headers headers;
     SetCookies(headers);
+    headers.emplace("User-Agent", EZ_BASECLIENT_USER_AGENT);
+    if (!this->referer.empty())
+        headers.emplace("Referer", this->referer);
     
     if (offset > 0)
     {
@@ -120,6 +128,9 @@ int BaseClient::GetRange(const std::string &path, DataSink &sink, uint64_t size,
     sprintf(range_header, "bytes=%lu-%lu", offset, offset + size - 1);
     Headers headers = {{"Range", range_header}};
     SetCookies(headers);
+    headers.emplace("User-Agent", EZ_BASECLIENT_USER_AGENT);
+    if (!this->referer.empty())
+        headers.emplace("Referer", this->referer);
 
     size_t bytes_read = 0;
     if (auto res = client->Get(GetFullPath(path), headers,

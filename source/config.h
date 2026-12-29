@@ -37,6 +37,7 @@ struct HostInfo
 {
     int type;
     std::string url;
+    std::string referer;
     std::string http_server_type;
     std::string username;
     std::string password;

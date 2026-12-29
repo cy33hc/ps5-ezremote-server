@@ -122,6 +122,8 @@ namespace CONFIG
                 std::string hash = JsonGetString(history_item_obj, "hash");
                 history_item.host_info.url = JsonGetString(history_item_obj, "url");
                 history_item.path = JsonGetString(history_item_obj, "path");
+                // Absent in history files written before the referer existed.
+                history_item.host_info.referer = JsonGetString(history_item_obj, "referer");
                 history_item.host_info.username = JsonGetString(history_item_obj, "username");
                 std::string encrypted_password = JsonGetString(history_item_obj, "password");
                 history_item.host_info.type = json_object_get_int(json_object_object_get(history_item_obj, "type"));
@@ -171,6 +173,10 @@ namespace CONFIG
                 if (it->second->host_info.type == CLIENT_TYPE_HTTP_SERVER)
                 {
                     json_object_object_add(history_item_obj, "http_server_type", json_object_new_string(it->second->host_info.http_server_type.c_str()));
+                }
+                if (!it->second->host_info.referer.empty())
+                {
+                    json_object_object_add(history_item_obj, "referer", json_object_new_string(it->second->host_info.referer.c_str()));
                 }
 
                 std::string encrypted_password;
@@ -235,6 +241,8 @@ namespace CONFIG
                 }
 
                 history_item.src_path = JsonGetString(history_item_obj, "src_path");
+                // Absent in history files written before the referer existed.
+                history_item.host_info.referer = JsonGetString(history_item_obj, "referer");
                 history_item.dest_path = JsonGetString(history_item_obj, "dest_path");
                 history_item.file_size = json_object_get_uint64(json_object_object_get(history_item_obj, "file_size"));
                 history_item.bytes_transfered = json_object_get_uint64(json_object_object_get(history_item_obj, "bytes_transfered"));
@@ -280,6 +288,10 @@ namespace CONFIG
                 if (it->host_info.type == CLIENT_TYPE_HTTP_SERVER)
                 {
                     json_object_object_add(history_item_obj, "http_server_type", json_object_new_string(it->host_info.http_server_type.c_str()));
+                }
+                if (!it->host_info.referer.empty())
+                {
+                    json_object_object_add(history_item_obj, "referer", json_object_new_string(it->host_info.referer.c_str()));
                 }
 
                 std::string encrypted_password;

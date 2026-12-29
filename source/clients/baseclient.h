@@ -8,6 +8,8 @@
 
 #define HTTP_SUCCESS(x) (x >= 200 && x < 300)
 
+#define EZ_BASECLIENT_USER_AGENT "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0"
+
 class BaseClient : public RemoteClient
 {
 public:
@@ -22,6 +24,8 @@ public:
     int Quit();
     bool IsConnected() const;
     void SetClientPathEncoding(bool enabled);
+    void SetReferer(const std::string &referer) { this->referer = referer; }
+    std::string GetReferer() { return this->referer; }
     void SetReadBufferSize(uint32_t size) override;
     uint32_t GetMaxIdleTimeout() const override;
 
@@ -31,6 +35,7 @@ protected:
     httplib::Client *client = nullptr;
     std::string base_path;
     std::string host_url;
+    std::string referer;
     char response[512];
     bool connected = false;
     std::map<std::string, std::string> cookies;

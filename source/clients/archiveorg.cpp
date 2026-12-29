@@ -74,7 +74,7 @@ int ArchiveOrgClient::Connect(const std::string &url, const std::string &usernam
 int ArchiveOrgClient::Login(const std::string &username, const std::string &password)
 {
     std::string url = std::string("/account/login");
-    Headers headers = {{ "User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"}};
+    Headers headers = {{ "User-Agent", EZ_BASECLIENT_USER_AGENT }};
     SetCookies(headers);
 
     MultipartFormDataItems items = {

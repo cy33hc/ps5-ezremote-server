@@ -152,7 +152,7 @@ namespace HttpServer
     static std::string ClientPoolKey(const HostInfo &host_info)
     {
         return std::to_string(host_info.type) + "|" + host_info.url + "|" +
-               host_info.username + "|" + host_info.password;
+               host_info.username + "|" + host_info.password + "|" + host_info.referer;
     }
 
     static RemoteClient *CreatePooledClient(const HostInfo &host_info)
@@ -198,6 +198,14 @@ namespace HttpServer
         if (client == nullptr)
         {
             return nullptr;
+        }
+
+        // File-host payloads carry the referer their source page requires;
+        // set it before Connect so the origin default does not win.
+        if (!host_info.referer.empty() &&
+            (host_info.type == CLIENT_TYPE_HTTP_SERVER || host_info.type == CLIENT_TYPE_FILEHOST))
+        {
+            ((BaseClient *)client)->SetReferer(host_info.referer);
         }
 
         client->Connect(host_info.url, host_info.username, host_info.password);
@@ -1569,6 +1577,7 @@ namespace HttpServer
                 pkg_data.host_info.password = JsonGetString(jobj, "password");
                 pkg_data.path = JsonGetString(jobj, "path");
                 pkg_data.host_info.http_server_type = JsonGetString(jobj, "http_server_type");
+                pkg_data.host_info.referer = JsonGetString(jobj, "referer");
                 pkg_data.timestamp = Util::GetTick();
                 pkg_data.host_info.type = json_object_get_int(json_object_object_get(jobj, "type"));
                 pkg_data.size = json_object_get_uint64(json_object_object_get(jobj, "file_size"));
@@ -1636,6 +1645,7 @@ namespace HttpServer
                 download_data.host_info.username = JsonGetString(jobj, "username");
                 download_data.host_info.password = JsonGetString(jobj, "password");
                 download_data.host_info.http_server_type = JsonGetString(jobj, "http_server_type");
+                download_data.host_info.referer = JsonGetString(jobj, "referer");
                 download_data.src_path = JsonGetString(jobj, "src_path");
                 download_data.dest_path = JsonGetString(jobj, "dest_path");
                 download_data.file_size = json_object_get_uint64(json_object_object_get(jobj, "size"));
